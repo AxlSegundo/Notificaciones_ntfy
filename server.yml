@@ -1,18 +1,59 @@
 # Configuración del servidor ntfy — Oficialía Mayor
-# Cada opción cambia un valor por defecto de ntfy.
+# Cada opción ajusta un valor por defecto de ntfy para operación segura en producción.
 
-# Puerto dentro del contenedor (afuera se publica en el 8080 y por el túnel).
+# Puerto dentro del contenedor (en el host solo se expone en 127.0.0.1:8080;
+# el acceso externo pasa exclusivamente por el túnel de Cloudflare).
 listen-http: ":80"
 
-# Guarda los mensajes para que no se pierdan al reiniciar.
+# Caché persistente en SQLite para conservar mensajes ante reinicios y reconexiones.
 cache-file: "/var/cache/ntfy/cache.db"
 
-# Activa usuarios y contraseñas.
+# Retención de mensajes en caché (72h permite recuperar avisos tras fines de semana
+# o desconexiones prolongadas usando ?since= o poll=1).
+cache-duration: "72h"
+
+# Autenticación y control de acceso granular (usuarios y permisos en SQLite).
 auth-file: "/var/cache/ntfy/user.db"
 
-# Sin usuario no se puede leer ni publicar nada.
+# Sin usuario autenticado no se puede leer ni publicar nada.
 auth-default-access: "deny-all"
 
-# Va detrás del túnel de Cloudflare: toma la IP real de cada visitante del
-# encabezado X-Forwarded-For, para los límites de mensajes y de intentos de acceso.
+# Habilita el inicio de sesión en la aplicación web de escritorio (sin registro abierto).
+enable-login: true
+enable-signup: false
+
+# Detrás del túnel de Cloudflare: toma la IP real de cada visitante del encabezado
+# X-Forwarded-For para aplicar límites de peticiones (rate limits) por cliente.
+# Por seguridad, el puerto 8080 en docker-compose.yml está restringido a 127.0.0.1.
 behind-proxy: true
+
+# Notificaciones push instantáneas en iOS (envía únicamente un aviso poll_request con el ID
+# del mensaje a ntfy.sh para despertar la app iOS; el contenido real nunca sale del servidor).
+# Requiere base-url (inyectado vía NTFY_BASE_URL en docker-compose.yml / .env).
+upstream-base-url: "https://ntfy.sh"
+
+# Intervalo de keepalive menor al timeout de 77s de Android para evitar cortes silenciosos.
+keepalive-interval: "45s"
+
+# ---------------------------------------------------------------------------
+# Evaluación: Adjuntos (deshabilitados por defecto)
+# ---------------------------------------------------------------------------
+# Se mantienen deshabilitados hasta contar con dominio institucional fijo (base-url HTTPS)
+# y definir si los avisos requieren archivos adjuntos, evitando consumo innecesario de disco.
+# Para habilitarlos, descomentar:
+# attachment-cache-dir: "/var/cache/ntfy/attachments"
+# attachment-total-size-limit: "1G"
+# attachment-file-size-limit: "15M"
+# attachment-expiry-duration: "24h"
+
+# ---------------------------------------------------------------------------
+# Evaluación: Web Push en navegadores (pendiente de dominio fijo HTTPS)
+# ---------------------------------------------------------------------------
+# Permite recibir notificaciones en navegador de escritorio incluso con la pestaña cerrada.
+# Requiere NTFY_BASE_URL con HTTPS permanente (túnel fijo) y claves VAPID generadas con:
+#   docker exec servidor ntfy webpush keys
+# Para habilitarlo, configurar las claves en .env (NTFY_WEB_PUSH_*) o descomentar aquí:
+# web-push-file: "/var/cache/ntfy/webpush.db"
+# web-push-public-key: ""
+# web-push-private-key: ""
+# web-push-email-address: "soporte@dominio.gob.mx"

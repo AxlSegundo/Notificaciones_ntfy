@@ -1,56 +1,95 @@
 # notificaciones
 
-Servidor de notificaciones push ([ntfy](https://github.com/binwiederhier/ntfy)) de la Oficina de IA, Oficialía Mayor de Gobierno del Estado de Tlaxcala. Está compilado desde su código fuente y se publica en internet con un túnel rápido de Cloudflare.
+Servidor de notificaciones push ([ntfy](https://github.com/binwiederhier/ntfy)) de la Oficina de IA, Oficialía Mayor de Gobierno del Estado de Tlaxcala. Compilado desde su código fuente y publicado en internet mediante Cloudflare Tunnel.
 
 Estancia Profesional de Jesús Alejandro Guzmán Cordero (Ing. en Inteligencia Artificial, IPN UPIIT Tlaxcala), con el Dr. Pedro Aarón Hernández Avalos. ntfy es de Philipp Heckel, con licencia Apache 2.0 / GPLv2.
 
 ## Qué hay aquí
 
-| | |
+| Archivo | Descripción |
 |---|---|
-| `ntfy/` | El código fuente original de ntfy v2.37.2, sin cambios. Se puede reemplazar por una descarga del [repositorio oficial](https://github.com/binwiederhier/ntfy/tree/v2.37.2) en esa versión y funciona igual |
-| `docker-compose.yml` | Prende dos contenedores: `servidor`, que es ntfy compilado desde `ntfy/`, y `tunel`, el túnel de Cloudflare |
-| `server.yml` | La configuración del servidor |
-| `README.md` | Este archivo |
+| `ntfy/` | Código fuente original de ntfy v2.37.2 sin cambios. |
+| `docker-compose.yml` | Levanta `servidor` (ntfy con healthcheck, rotación de logs y puerto `8080` restringido a `127.0.0.1`) y `tunel` (`cloudflare/cloudflared:2026.11.2`). |
+| `docker-compose.tunnel.yml` | Override para producción con túnel fijo de Cloudflare Zero Trust mediante token en `.env`. |
+| `server.yml` | Configuración endurecida: caché de `72h`, `upstream-base-url` para iOS, `behind-proxy: true`, `keepalive-interval: 45s` y acceso `deny-all`. |
+| `.env.example` | Plantilla de variables de entorno para el túnel fijo y URL institucional (`NTFY_BASE_URL`). |
+| `capturas/` | Dos capturas de evidencia del despliegue optimizado y validación en navegador. |
+
+## Evaluación: imagen oficial vs. build local
+
+| Criterio | Build local (`omayor:2.37.2` desde `./ntfy`) | Imagen oficial (`binwiederhier/ntfy:v2.37.2`) |
+|---|---|---|
+| Auditoría y control | Código fuente inspeccionable localmente; sin dependencia de terceros en compilación. | Binario precompilado por el autor (requiere confiar en Docker Hub/GHCR). |
+| Tiempo de despliegue | Compilación inicial de varios minutos (Go + Web). | Arranque instantáneo (~30 MB). |
+| Personalización | Permite aplicar cambios o marca institucional en el futuro. | Sin personalización de código fuente. |
+| Mantenimiento | Actualizar implica reemplazar `./ntfy` y recompilar. | Basta cambiar la etiqueta de versión. |
+
+**Decisión:** Se mantiene el **build local (`omayor:2.37.2`)** como configuración activa por trazabilidad institucional y porque la imagen ya está compilada localmente. En `docker-compose.yml` se deja documentada la línea exacta (`binwiederhier/ntfy:v2.37.2`) por si se desea cambiar a despliegues instantáneos sin compilación.
+
+## Evaluación de adjuntos y Web Push
+
+- **Adjuntos (`attachment-cache-dir`):** Deshabilitados por defecto para proteger el almacenamiento del servidor y evitar enlaces temporales rotos mientras no exista dominio fijo. El bloque listo para producción (`1G` total, `15M` por archivo, expiración `24h`) queda comentado en `server.yml`.
+- **Web Push (`web-push-*`):** Permite notificaciones en navegadores de escritorio con la pestaña cerrada, pero requiere `NTFY_BASE_URL` HTTPS permanente y claves VAPID (`docker exec servidor ntfy webpush keys`). Queda documentado en `server.yml` y `.env.example` para activarse en cuanto se asigne el dominio institucional.
 
 ## Cómo se prende
 
-```powershell
+### Modo pruebas (túnel rápido temporal)
+
+```bash
 docker compose up -d
 ```
 
-La primera vez compila el código, y tarda unos minutos. Después el servidor queda en:
+- **Localhost (solo administración local):** `http://127.0.0.1:8080` (restringido a `127.0.0.1` porque `behind-proxy: true` está activo).
+- **Internet (HTTPS):** obtener la dirección temporal con:
 
-- **Red local:** `http://<IP-de-la-PC>:8080`
-- **Internet (HTTPS):** la dirección del túnel, que se ve con
-
-  ```powershell
-  docker logs tunel 2>&1 | Select-String "trycloudflare.com"
+  ```bash
+  docker logs tunel 2>&1 | grep -oE "https://[a-zA-Z0-9-]+\.trycloudflare\.com" | tail -n 1
   ```
 
-  Esa dirección cambia cada vez que se reinicia el túnel. Los túneles rápidos de Cloudflare son para pruebas: no tienen garantía de disponibilidad. Para una dirección fija se usa un túnel con cuenta de Cloudflare.
+### Modo producción (túnel fijo con Cloudflare Zero Trust)
+
+1. En **Cloudflare Zero Trust → Networks → Tunnels**, crear un túnel *Cloudflared*, copiar el token y configurar un **Public Hostname** apuntando a `HTTP` → `servidor:80`.
+2. Copiar la plantilla de entorno y completar los valores reales:
+
+   ```bash
+   cp .env.example .env
+   # Editar NTFY_BASE_URL y CLOUDFLARE_TUNNEL_TOKEN
+   ```
+
+3. Levantar con el override de túnel fijo:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
+   ```
 
 ## Usuarios
 
-Sin usuario no se puede leer ni publicar nada (`deny-all`). Los usuarios se crean una sola vez:
+Sin usuario no se puede leer ni publicar nada (`deny-all`). Los usuarios se crean una sola vez y persisten en el volumen `notificaciones_datos`:
 
-```powershell
+```bash
 docker exec -it servidor ntfy user add --role=admin alex
 docker exec -it servidor ntfy user add lector
 docker exec servidor ntfy access lector pruebas ro
 ```
 
-Como el servidor queda en internet, las contraseñas deben ser fuertes. Los usuarios y los mensajes se guardan en el volumen de Docker `notificaciones_datos`, no en este repositorio.
+## Validación multiplataforma, límites y reconexión
 
-## Probar
+### Resultados verificados en servidor y escritorio
 
-```powershell
-curl.exe -u alex -H "Title: Prueba" -d "Hola" https://<dirección-del-túnel>/pruebas
-```
+- **Healthcheck y rotación de logs:** `servidor` reporta estado `(healthy)` contra `/v1/health`; `tunel` inicia solo cuando `servidor` está saludable; ambos contenedores rotan logs con `json-file` (`max-size=10m`, `max-file=3`).
+- **Seguridad `behind-proxy: true` y Rate Limits:** Se enviaron 65 peticiones rápidas desde una IP simulada (`X-Forwarded-For: 198.51.100.42`): las primeras 60 respondieron `403` (sin credenciales) y las 5 restantes `429 Too Many Requests`. Una segunda IP (`198.51.100.99`) respondió `403` sin verse afectada, confirmando aislamiento por cliente.
+- **Reconexión automática y caché de `72h`:** Tras publicar un mensaje por HTTPS, reiniciar `servidor` (`docker compose restart servidor`) y publicar un segundo mensaje, el cliente reconectó con `since=<ultimo_id>` y recuperó únicamente el mensaje perdido sin duplicados.
+- **Navegador de escritorio:** Interfaz web verificada en Chrome a través del túnel HTTPS de Cloudflare con `enable-login: true` activo.
 
-En el teléfono, en la app ntfy:
-1. Ajustes → Avanzado → Protocolo de conexión (*Connection protocol*) → **WebSockets**.
-2. **+** → tema `pruebas` → *Usar otro servidor* → la dirección del túnel → usuario y contraseña.
+### Lista de verificación para dispositivos móviles físicos
+
+- **Android (app ntfy):**
+  1. *Ajustes → Avanzado → Protocolo de conexión* → **WebSockets** (compatible con `keepalive-interval: 45s`, menor al timeout de 77s).
+  2. Desactivar optimización de batería para `ntfy` y suscribirse al tema `pruebas` usando la URL HTTPS del túnel y credenciales.
+  3. Bloquear la pantalla / poner la app en segundo plano y enviar un aviso de prueba; verificar recepción inmediata y reconexión al alternar Wi-Fi / datos móviles.
+- **iOS (app ntfy):**
+  1. Requiere `NTFY_BASE_URL` configurado con la URL HTTPS pública del túnel junto con `upstream-base-url: "https://ntfy.sh"` (ya activo en `server.yml`).
+  2. Suscribirse al servidor institucional y al tema `pruebas`, cerrar la app a segundo plano y verificar la llegada de notificaciones instantáneas vía `poll_request`.
 
 ## Clonar en Windows
 
@@ -58,4 +97,4 @@ En el teléfono, en la app ntfy:
 git clone --config core.autocrlf=false https://github.com/AlejandroGuzzman/notificaciones.git
 ```
 
-Sin `core.autocrlf=false`, Git convierte los saltos de línea del código y la compilación falla. Descargar el ZIP desde GitHub también funciona.
+Sin `core.autocrlf=false`, Git convierte los saltos de línea del código y la compilación falla.

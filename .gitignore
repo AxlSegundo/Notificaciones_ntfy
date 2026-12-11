@@ -1,5 +1,6 @@
 .env
 *.db
 backups/
+capturas/
 __pycache__/
 .venv/

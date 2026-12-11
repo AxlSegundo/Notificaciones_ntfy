@@ -1,9 +1,22 @@
 # Servidor de notificaciones de la Oficialía Mayor
-# "docker compose up -d" prende los dos contenedores (la primera vez compila ntfy/).
+# Arranque normal (túnel rápido de pruebas):
+#   docker compose up -d
+# Arranque con túnel fijo de Cloudflare Zero Trust (requiere .env):
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
 name: notificaciones
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   servidor:                           # el servidor ntfy
+    # Se mantiene el build local (omayor:2.37.2) para auditoría del código fuente
+    # y despliegue sin dependencia externa. Para usar la imagen oficial precompilada
+    # (arranque instantáneo), sustituir image + build por:
+    #   image: binwiederhier/ntfy:v2.37.2
     image: omayor:2.37.2              # imagen propia, compilada desde ./ntfy
     build:
       context: ./ntfy
@@ -15,19 +28,33 @@ services:
     command: serve
     environment:
       - TZ=America/Mexico_City        # horas locales en mensajes y logs
+      # URL pública permanente (se define en .env cuando exista dominio institucional).
+      # Se usa un valor local por defecto para permitir el arranque con upstream-base-url.
+      - NTFY_BASE_URL=${NTFY_BASE_URL:-http://localhost:8080}
     volumes:
       - ./server.yml:/etc/ntfy/server.yml:ro   # la configuración
-      - datos:/var/cache/ntfy                  # mensajes y usuarios (se guardan dentro de Docker)
+      - datos:/var/cache/ntfy                  # mensajes, usuarios y caché (volumen Docker)
     ports:
-      - "8080:80"                     # red local: http://<IP-de-la-PC>:8080
+      # Restringido a localhost por seguridad: con behind-proxy: true, exponer el 8080
+      # en 0.0.0.0 permitiría suplantar X-Forwarded-For desde la red local.
+      - "127.0.0.1:8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://localhost:80/v1/health -O - | grep -Eo '\"healthy\"\\s*:\\s*true' || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
     restart: unless-stopped
 
-  tunel:                              # túnel rápido de Cloudflare: publica el servidor en internet con HTTPS
-    image: cloudflare/cloudflared:latest
+  tunel:                              # túnel rápido de Cloudflare (pruebas; URL temporal)
+    image: cloudflare/cloudflared:2026.11.2
     container_name: tunel
     command: tunnel --no-autoupdate --url http://servidor:80
     depends_on:
-      - servidor
+      servidor:
+        condition: service_healthy
+    logging: *default-logging
     restart: unless-stopped
 
 volumes:
