@@ -15,7 +15,49 @@ Estancia Profesional de Jesús Alejandro Guzmán Cordero (Ing. en Inteligencia A
 | `.env.example` | Plantilla de variables de entorno para el túnel fijo y URL institucional (`NTFY_BASE_URL`). |
 | `cliente_python/` | Módulo reutilizable en Python (`requests`), pruebas unitarias y monitor de servicios/tareas. |
 | `scripts/` | Respaldo automático y restauración de SQLite (`user.db`, `cache.db`), instalador de `cron` y pruebas de resiliencia. |
-| `capturas/` | Dos capturas locales de evidencia (ignoradas en Git). |
+| `capturas/` | Capturas y documentación local de entrega (ignorada en Git). |
+
+## Arquitectura del sistema
+
+```text
+[ Android / iOS / Navegador ]          [ Scripts / Servicios internos ]
+             │                                        │
+        HTTPS (TLS)                          HTTP 127.0.0.1:8080
+             ▼                                        │
+┌───────────────────────────┐                         │
+│   Cloudflare Edge / Zero  │                         │
+│    Trust (Túnel HTTPS)    │                         │
+└─────────────┬─────────────┘                         │
+              │                                       │
+              ▼                                       ▼
+┌───────────────────────────┐       HTTP :80    ┌───────────────────────────┐
+│  Contenedor: tunel        │──────────────────▶│  Contenedor: servidor     │
+│  cloudflared:2026.11.2    │                   │  omayor:2.37.2 (ntfy)     │
+│  logs: 10m x 3            │                   │  healthcheck: /v1/health  │
+└───────────────────────────┘                   │  behind-proxy: true       │
+                                                │  cache-duration: 72h      │
+                                                │  upstream: ntfy.sh (iOS)  │
+                                                └─────────────┬─────────────┘
+                                                              │
+                                                              ▼
+                                                ┌───────────────────────────┐
+                                                │ Volumen Docker:           │
+                                                │ notificaciones_datos      │
+                                                │  • user.db (auth/ACL)     │
+                                                │  • cache.db (mensajes)    │
+                                                └─────────────┬─────────────┘
+                                                              │ cron (02:00)
+                                                              ▼
+                                                ┌───────────────────────────┐
+                                                │ scripts/respaldar_ntfy.sh │
+                                                │ backups/*.tar.gz + sha256 │
+                                                └───────────────────────────┘
+```
+
+### Componentes auxiliares organizados
+
+- **`cliente_python/`**: módulo reutilizable (`ntfy_client.py`), monitor de servicios/supervisor de tareas (`monitor_servicios.py`) y pruebas unitarias (`test_ntfy_client.py`).
+- **`scripts/`**: respaldo automático (`respaldar_ntfy.sh`), restauración verificada (`restaurar_ntfy.sh`), instalador de `cron` (`instalar_cron.sh`) y batería de resiliencia (`pruebas_resiliencia.py`).
 
 ## Evaluación: imagen oficial vs. build local
 

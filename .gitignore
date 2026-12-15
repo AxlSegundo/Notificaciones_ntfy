@@ -1,6 +1,22 @@
+# Variables de entorno y secretos locales
 .env
+.env.local
+
+# Bases de datos SQLite y respaldos locales
 *.db
+*.db-wal
+*.db-shm
 backups/
+
+# Documentación interna de entrega y capturas locales
 capturas/
+
+# Python y logs temporales
 __pycache__/
+*.pyc
 .venv/
+*.log
+
+# Archivos de sistema operativo
+.DS_Store
+Thumbs.db
