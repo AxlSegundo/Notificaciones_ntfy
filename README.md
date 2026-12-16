@@ -166,7 +166,13 @@ cliente.enviar_alerta(
 )
 ```
 
-Uso desde línea de comandos:
+Uso interactivo (sin escribir banderas largas; muestra una guía breve, lista automáticamente los canales con permiso de envío para cada usuario desde `ntfy` o desde `cliente_python/canales.json`, y reutiliza la sesión para enviar varios avisos):
+
+```bash
+python3 -m cliente_python.enviar_interactivo
+```
+
+Uso desde línea de comandos (automatización / una sola línea):
 
 ```bash
 NTFY_TOKEN="tk_tu_token" python3 -m cliente_python.ntfy_client \

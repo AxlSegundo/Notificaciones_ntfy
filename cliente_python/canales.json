@@ -1,0 +1,22 @@
+{
+  "emisor": [
+    {
+      "tema": "avisos_oficina",
+      "descripcion": "Comunicados internos de la oficina"
+    },
+    {
+      "tema": "pruebas",
+      "descripcion": "Canal de pruebas técnicas"
+    }
+  ],
+  "*": [
+    {
+      "tema": "avisos_oficina",
+      "descripcion": "Comunicados internos de la oficina"
+    },
+    {
+      "tema": "pruebas",
+      "descripcion": "Canal de pruebas técnicas"
+    }
+  ]
+}
