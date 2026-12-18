@@ -14,8 +14,9 @@ Estancia Profesional de Jesús Alejandro Guzmán Cordero (Ing. en Inteligencia A
 | `server.yml` | Configuración endurecida: caché de `72h`, `upstream-base-url` para iOS, `behind-proxy: true`, `keepalive-interval: 45s` y acceso `deny-all`. |
 | `.env.example` | Plantilla de variables de entorno para el túnel fijo y URL institucional (`NTFY_BASE_URL`). |
 | `cliente_python/` | Módulo reutilizable en Python (`requests`), pruebas unitarias y monitor de servicios/tareas. |
-| `scripts/` | Respaldo automático y restauración de SQLite (`user.db`, `cache.db`), instalador de `cron` y pruebas de resiliencia. |
-| `capturas/` | Capturas y documentación local de entrega (ignorada en Git). |
+| `scripts/` | Respaldo automático y restauración de SQLite (`user.db`, `cache.db`), recuperador de URL del túnel, instalador de `cron` y pruebas de resiliencia. |
+| `docs/` | Guía general de operación y referencia completa de comandos ([GUIA_ADMINISTRACION.md](docs/GUIA_ADMINISTRACION.md)). |
+| `capturas/` | Capturas locales de evidencia (ignorada en Git). |
 
 ## Arquitectura del sistema
 
@@ -57,7 +58,7 @@ Estancia Profesional de Jesús Alejandro Guzmán Cordero (Ing. en Inteligencia A
 ### Componentes auxiliares organizados
 
 - **`cliente_python/`**: módulo reutilizable (`ntfy_client.py`), monitor de servicios/supervisor de tareas (`monitor_servicios.py`) y pruebas unitarias (`test_ntfy_client.py`).
-- **`scripts/`**: respaldo automático (`respaldar_ntfy.sh`), restauración verificada (`restaurar_ntfy.sh`), instalador de `cron` (`instalar_cron.sh`) y batería de resiliencia (`pruebas_resiliencia.py`).
+- **`scripts/`**: recuperación inmediata de URL del túnel (`obtener_url_tunel.sh`), respaldo automático (`respaldar_ntfy.sh`), restauración verificada (`restaurar_ntfy.sh`), instalador de `cron` (`instalar_cron.sh`) y batería de resiliencia (`pruebas_resiliencia.py`).
 
 ## Evaluación: imagen oficial vs. build local
 
@@ -84,10 +85,10 @@ docker compose up -d
 ```
 
 - **Localhost (solo administración local):** `http://127.0.0.1:8080` (restringido a `127.0.0.1` porque `behind-proxy: true` está activo).
-- **Internet (HTTPS):** obtener la dirección temporal con:
+- **Internet (HTTPS):** obtener la dirección actual (si el equipo se reinició o hubo apagón, levanta Docker automáticamente y guarda la última URL en `backups/ultima_url_tunel.txt`):
 
   ```bash
-  docker logs tunel 2>&1 | grep -oE "https://[a-zA-Z0-9-]+\.trycloudflare\.com" | tail -n 1
+  ./scripts/obtener_url_tunel.sh
   ```
 
 ### Modo producción (túnel fijo con Cloudflare Zero Trust)
