@@ -1,8 +1,6 @@
 # Servidor de notificaciones de la Oficialía Mayor
-# Arranque normal (túnel rápido de pruebas):
+# Arranque:
 #   docker compose up -d
-# Arranque con túnel fijo de Cloudflare Zero Trust (requiere .env):
-#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
 name: notificaciones
 
 x-logging: &default-logging
@@ -28,9 +26,7 @@ services:
     command: serve
     environment:
       - TZ=America/Mexico_City        # horas locales en mensajes y logs
-      # URL pública permanente (se define en .env cuando exista dominio institucional).
-      # Se usa un valor local por defecto para permitir el arranque con upstream-base-url.
-      - NTFY_BASE_URL=${NTFY_BASE_URL:-http://localhost:8080}
+      - NTFY_BASE_URL=http://localhost:8080
     volumes:
       - ./server.yml:/etc/ntfy/server.yml:ro   # la configuración
       - datos:/var/cache/ntfy                  # mensajes, usuarios y caché (volumen Docker)

@@ -29,31 +29,23 @@ behind-proxy: true
 
 # Notificaciones push instantáneas en iOS (envía únicamente un aviso poll_request con el ID
 # del mensaje a ntfy.sh para despertar la app iOS; el contenido real nunca sale del servidor).
-# Requiere base-url (inyectado vía NTFY_BASE_URL en docker-compose.yml / .env).
 upstream-base-url: "https://ntfy.sh"
 
 # Intervalo de keepalive menor al timeout de 77s de Android para evitar cortes silenciosos.
 keepalive-interval: "45s"
 
 # ---------------------------------------------------------------------------
-# Evaluación: Adjuntos (deshabilitados por defecto)
+# Adjuntos (deshabilitados por defecto para proteger almacenamiento)
 # ---------------------------------------------------------------------------
-# Se mantienen deshabilitados hasta contar con dominio institucional fijo (base-url HTTPS)
-# y definir si los avisos requieren archivos adjuntos, evitando consumo innecesario de disco.
-# Para habilitarlos, descomentar:
 # attachment-cache-dir: "/var/cache/ntfy/attachments"
 # attachment-total-size-limit: "1G"
 # attachment-file-size-limit: "15M"
 # attachment-expiry-duration: "24h"
 
 # ---------------------------------------------------------------------------
-# Evaluación: Web Push en navegadores (pendiente de dominio fijo HTTPS)
+# Web Push en navegadores (deshabilitado por defecto)
 # ---------------------------------------------------------------------------
-# Permite recibir notificaciones en navegador de escritorio incluso con la pestaña cerrada.
-# Requiere NTFY_BASE_URL con HTTPS permanente (túnel fijo) y claves VAPID generadas con:
-#   docker exec servidor ntfy webpush keys
-# Para habilitarlo, configurar las claves en .env (NTFY_WEB_PUSH_*) o descomentar aquí:
 # web-push-file: "/var/cache/ntfy/webpush.db"
 # web-push-public-key: ""
 # web-push-private-key: ""
-# web-push-email-address: "soporte@dominio.gob.mx"
+# web-push-email-address: ""

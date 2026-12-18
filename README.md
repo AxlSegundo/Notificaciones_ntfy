@@ -10,10 +10,8 @@ Estancia Profesional de Jesús Alejandro Guzmán Cordero (Ing. en Inteligencia A
 |---|---|
 | `ntfy/` | Código fuente original de ntfy v2.37.2 sin cambios. |
 | `docker-compose.yml` | Levanta `servidor` (ntfy con healthcheck, rotación de logs y puerto `8080` restringido a `127.0.0.1`) y `tunel` (`cloudflare/cloudflared:2026.11.2`). |
-| `docker-compose.tunnel.yml` | Override para producción con túnel fijo de Cloudflare Zero Trust mediante token en `.env`. |
 | `server.yml` | Configuración endurecida: caché de `72h`, `upstream-base-url` para iOS, `behind-proxy: true`, `keepalive-interval: 45s` y acceso `deny-all`. |
-| `.env.example` | Plantilla de variables de entorno para el túnel fijo y URL institucional (`NTFY_BASE_URL`). |
-| `cliente_python/` | Módulo reutilizable en Python (`requests`), pruebas unitarias y monitor de servicios/tareas. |
+| `cliente_python/` | Módulo reutilizable en Python (`requests`), envío interactivo, pruebas unitarias y monitor de servicios/tareas. |
 | `scripts/` | Respaldo automático y restauración de SQLite (`user.db`, `cache.db`), recuperador de URL del túnel, instalador de `cron` y pruebas de resiliencia. |
 | `docs/` | Guía general de operación y referencia completa de comandos ([GUIA_ADMINISTRACION.md](docs/GUIA_ADMINISTRACION.md)). |
 | `capturas/` | Capturas locales de evidencia (ignorada en Git). |
@@ -26,8 +24,8 @@ Estancia Profesional de Jesús Alejandro Guzmán Cordero (Ing. en Inteligencia A
         HTTPS (TLS)                          HTTP 127.0.0.1:8080
              ▼                                        │
 ┌───────────────────────────┐                         │
-│   Cloudflare Edge / Zero  │                         │
-│    Trust (Túnel HTTPS)    │                         │
+│     Cloudflare Tunnel     │                         │
+│       (HTTPS / TLS)       │                         │
 └─────────────┬─────────────┘                         │
               │                                       │
               ▼                                       ▼
@@ -73,12 +71,10 @@ Estancia Profesional de Jesús Alejandro Guzmán Cordero (Ing. en Inteligencia A
 
 ## Evaluación de adjuntos y Web Push
 
-- **Adjuntos (`attachment-cache-dir`):** Deshabilitados por defecto para proteger el almacenamiento del servidor y evitar enlaces temporales rotos mientras no exista dominio fijo. El bloque listo para producción (`1G` total, `15M` por archivo, expiración `24h`) queda comentado en `server.yml`.
-- **Web Push (`web-push-*`):** Permite notificaciones en navegadores de escritorio con la pestaña cerrada, pero requiere `NTFY_BASE_URL` HTTPS permanente y claves VAPID (`docker exec servidor ntfy webpush keys`). Queda documentado en `server.yml` y `.env.example` para activarse en cuanto se asigne el dominio institucional.
+- **Adjuntos (`attachment-cache-dir`):** Deshabilitados por defecto para proteger el almacenamiento del servidor. El bloque de referencia (`1G` total, `15M` por archivo, expiración `24h`) queda comentado en `server.yml`.
+- **Web Push (`web-push-*`):** Deshabilitado por defecto porque requiere claves VAPID (`docker exec servidor ntfy webpush keys`) y una URL HTTPS permanente; las notificaciones de escritorio siguen funcionando mientras la pestaña web esté abierta.
 
 ## Cómo se prende
-
-### Modo pruebas (túnel rápido temporal)
 
 ```bash
 docker compose up -d
@@ -90,22 +86,6 @@ docker compose up -d
   ```bash
   ./scripts/obtener_url_tunel.sh
   ```
-
-### Modo producción (túnel fijo con Cloudflare Zero Trust)
-
-1. En **Cloudflare Zero Trust → Networks → Tunnels**, crear un túnel *Cloudflared*, copiar el token y configurar un **Public Hostname** apuntando a `HTTP` → `servidor:80`.
-2. Copiar la plantilla de entorno y completar los valores reales:
-
-   ```bash
-   cp .env.example .env
-   # Editar NTFY_BASE_URL y CLOUDFLARE_TUNNEL_TOKEN
-   ```
-
-3. Levantar con el override de túnel fijo:
-
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
-   ```
 
 ## Usuarios
 

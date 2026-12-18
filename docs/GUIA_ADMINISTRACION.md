@@ -10,11 +10,8 @@ Referencia rápida de todos los comandos operativos del proyecto. Todos los coma
 
 ### Levantar y verificar el servicio
 ```bash
-# Modo normal (túnel rápido de Cloudflare)
+# Levantar el servidor y el túnel de Cloudflare
 docker compose up -d
-
-# Modo producción (túnel fijo Cloudflare Zero Trust; requiere .env)
-docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
 
 # Ver estado de contenedores, healthcheck y puertos
 docker compose ps
